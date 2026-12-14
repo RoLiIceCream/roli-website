@@ -207,3 +207,8 @@ hr {
     border-top: 1px solid var(--accent);
     margin: 30px 0;
 }
+.center-list {
+    width: fit-content;
+    margin: 20px auto;
+    text-align: left;
+}
