@@ -45,6 +45,196 @@
 
     const objects = [];
 
+
+let selected = null;
+
+const undoStack = [];
+const redoStack = [];
+
+const HISTORY_LIMIT = 100;
+
+function snapshot() {
+    return objects.map(body => ({
+        vertices: body.vertices.map(v => ({
+            x: v.x,
+            y: v.y
+        })),
+        x: body.position.x,
+        y: body.position.y,
+        angle: body.angle,
+        mass: body.isStatic
+            ? (body._original?.mass || 1)
+            : body.mass,
+        isStatic: body.isStatic,
+        restitution: body.restitution,
+        friction: body.friction,
+        velocity: { ...body.velocity },
+        angularVelocity: body.angularVelocity,
+        circleRadius: body.circleRadius || 0
+    }));
+}
+
+function updateHistoryButtons() {
+    $("undo").disabled = undoStack.length === 0;
+    $("redo").disabled = redoStack.length === 0;
+}
+
+function remember() {
+    undoStack.push(snapshot());
+
+    if (undoStack.length > HISTORY_LIMIT) {
+        undoStack.shift();
+    }
+
+    redoStack.length = 0;
+
+    updateHistoryButtons();
+}
+
+function restore(data) {
+    clearObjects();
+    selected = null;
+
+    data.forEach(item => {
+        const options = {
+            restitution: item.restitution,
+            friction: item.friction,
+            frictionAir: 0.001,
+            render: { ...objectStyle }
+        };
+
+        const body = item.circleRadius
+            ? Bodies.circle(
+                item.x, item.y,
+                item.circleRadius, options
+            )
+            : Bodies.fromVertices(
+                item.x, item.y,
+                [item.vertices], options
+            );
+
+        Body.setMass(body, item.mass);
+
+        if (item.circleRadius) {
+            Body.setAngle(body, item.angle);
+        } else {
+            body.angle = item.angle;
+            body.anglePrev = item.angle;
+        }
+
+        Body.setStatic(body, item.isStatic);
+
+        if (!item.isStatic) {
+            Body.setVelocity(body, item.velocity);
+            Body.setAngularVelocity(
+                body, item.angularVelocity
+            );
+        }
+
+        objects.push(body);
+        Composite.add(engine.world, body);
+    });
+
+    updateInspector();
+    updateHistoryButtons();
+}
+
+function undo() {
+    if (!undoStack.length) return;
+
+    redoStack.push(snapshot());
+    restore(undoStack.pop());
+}
+
+function redo() {
+    if (!redoStack.length) return;
+
+    undoStack.push(snapshot());
+    restore(redoStack.pop());
+}
+
+function updateInspector() {
+    $("object-controls").disabled = !selected;
+
+    $("selection-info").textContent = selected
+        ? "Selected object #" + selected.id
+        : "No object selected";
+
+    if (!selected) return;
+
+    $("object-mass").value = selected.isStatic
+        ? selected._original?.mass || 1
+        : selected.mass.toFixed(2);
+
+    $("object-angle").value = Math.round(
+        selected.angle * 180 / Math.PI
+    );
+
+    $("freeze").textContent = selected.isStatic
+        ? "Unfreeze"
+        : "Freeze";
+}
+
+function selectObject(body) {
+    selected = body;
+    updateInspector();
+}
+
+function deleteSelected() {
+    if (!selected) return;
+
+    remember();
+
+    Composite.remove(engine.world, selected);
+
+    objects.splice(objects.indexOf(selected), 1);
+
+    selectObject(null);
+}
+
+function duplicateSelected() {
+    if (!selected || objects.length >= MAX_OBJECTS) return;
+
+    remember();
+
+    const body = selected;
+
+    const options = {
+        restitution: body.restitution,
+        friction: body.friction,
+        render: { ...objectStyle }
+    };
+
+    const copy = body.circleRadius
+        ? Bodies.circle(
+            body.position.x + 30,
+            body.position.y - 30,
+            body.circleRadius,
+            options
+        )
+        : Bodies.fromVertices(
+            body.position.x + 30,
+            body.position.y - 30,
+            [body.vertices],
+            options
+        );
+
+    Body.setMass(
+        copy,
+        body.isStatic
+            ? body._original?.mass || 1
+            : body.mass
+    );
+
+    Body.setStatic(copy, body.isStatic);
+
+    objects.push(copy);
+    Composite.add(engine.world, copy);
+
+    selectObject(copy);
+}
+
+
     let paused = false;
     let showVectors = false;
     let fps = 0;
@@ -275,14 +465,25 @@
         .forEach(type => {
 
             $(type).addEventListener("click", () => {
-                addObject(type);
-            });
+    if (objects.length >= MAX_OBJECTS) return;
+
+    remember();
+    addObject(type);
+});
 
         });
 
-    $("clear").addEventListener("click", clearObjects);
+$("clear").addEventListener("click", () => {
+    remember();
+    clearObjects();
+    selectObject(null);
+});
 
-    $("reset").addEventListener("click", reset);
+$("reset").addEventListener("click", () => {
+    remember();
+    reset();
+    selectObject(null);
+});
 
     $("pause").addEventListener("click", () => {
         setPaused(!paused);
@@ -463,6 +664,151 @@
         }
 
     });
+
+
+$("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
+
+$("delete-object").addEventListener(
+    "click", deleteSelected
+);
+
+$("duplicate").addEventListener(
+    "click", duplicateSelected
+);
+
+$("deselect").addEventListener("click", () => {
+    selectObject(null);
+});
+
+$("freeze").addEventListener("click", () => {
+    if (!selected) return;
+
+    remember();
+
+    Body.setStatic(selected, !selected.isStatic);
+
+    updateInspector();
+});
+
+$("object-mass").addEventListener("change", () => {
+    if (!selected || selected.isStatic) return;
+
+    const value = Number($("object-mass").value);
+
+    if (!Number.isFinite(value) || value <= 0) {
+        updateInspector();
+        return;
+    }
+
+    remember();
+
+    Body.setMass(selected, value);
+
+    updateInspector();
+});
+
+$("object-angle").addEventListener("change", () => {
+    if (!selected) return;
+
+    const value = Number($("object-angle").value);
+
+    if (!Number.isFinite(value)) return;
+
+    remember();
+
+    Body.setAngle(
+        selected,
+        value * Math.PI / 180
+    );
+
+    updateInspector();
+});
+
+render.canvas.addEventListener("pointerdown", event => {
+    const rect = render.canvas.getBoundingClientRect();
+
+    const point = {
+        x: (event.clientX - rect.left)
+            * WIDTH / rect.width,
+        y: (event.clientY - rect.top)
+            * HEIGHT / rect.height
+    };
+
+    const hits = Matter.Query.point(objects, point);
+
+    selectObject(hits[hits.length - 1] || null);
+
+    if (selected && !selected.isStatic && !paused) {
+        remember();
+    }
+});
+
+Events.on(render, "afterRender", () => {
+    if (!selected) return;
+
+    const ctx = render.context;
+    const bounds = selected.bounds;
+
+    Render.startViewTransform(render);
+
+    ctx.save();
+    ctx.strokeStyle = "#00FFFF";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+
+    ctx.strokeRect(
+        bounds.min.x - 6,
+        bounds.min.y - 6,
+        bounds.max.x - bounds.min.x + 12,
+        bounds.max.y - bounds.min.y + 12
+    );
+
+    ctx.restore();
+
+    Render.endViewTransform(render);
+});
+
+document.addEventListener("keydown", event => {
+    if (
+        event.target.closest(
+            "input, textarea, select, [contenteditable]"
+        )
+    ) return;
+
+    const key = event.key.toLowerCase();
+    const modifier = event.metaKey || event.ctrlKey;
+
+    if (modifier && key === "z") {
+        event.preventDefault();
+
+        if (event.shiftKey) {
+            redo();
+        } else {
+            undo();
+        }
+    }
+
+    if (modifier && key === "y") {
+        event.preventDefault();
+        redo();
+    }
+
+    if (modifier && key === "d") {
+        event.preventDefault();
+        duplicateSelected();
+    }
+
+    if (key === "delete" || key === "backspace") {
+        event.preventDefault();
+        deleteSelected();
+    }
+
+    if (key === "escape") {
+        selectObject(null);
+    }
+});
+
 
     reset();
 

@@ -27,6 +27,37 @@
         <div id="stats">Objects: 0 | FPS: 0</div>
 
         <div class="physics-buttons">
+    <button id="undo" disabled>Undo</button>
+    <button id="redo" disabled>Redo</button>
+</div>
+
+<div class="settings" id="inspector">
+    <h2>Object Inspector</h2>
+    <p id="selection-info">No object selected</p>
+
+    <fieldset id="object-controls" disabled>
+        <label>
+            Mass (kg)
+            <input id="object-mass" type="number"
+                min="0.1" max="100" step="0.1">
+        </label>
+
+        <label>
+            Rotation (degrees)
+            <input id="object-angle" type="number"
+                step="5">
+        </label>
+
+        <div class="physics-buttons">
+            <button id="freeze">Freeze / Unfreeze</button>
+            <button id="duplicate">Duplicate</button>
+            <button id="delete-object">Delete</button>
+            <button id="deselect">Deselect</button>
+        </div>
+    </fieldset>
+</div>
+
+        <div class="physics-buttons">
             <button id="circle">Circle</button>
             <button id="square">Square</button>
             <button id="rectangle">Rectangle</button>
