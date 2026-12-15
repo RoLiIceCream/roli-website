@@ -124,7 +124,3 @@ First official release of RoLiIceCream.
 
 Copyright © 2026 RoLiIceCream.
 All rights reserved.
-
----
-
-Built with curiosity, creativity, and code.
