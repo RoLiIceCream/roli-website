@@ -5,27 +5,32 @@
     header.id = "site-header";
 
     header.innerHTML = `
-        <a class="brand" href="index.html">
-            <img src="logo.png" class="brand-logo" alt="">
+        <a class="brand" href="/">
+            <img src="/logo.png" class="brand-logo" alt="">
             <span>RoLiIceCream</span>
         </a>
 
         <nav aria-label="Main navigation">
-            <a href="index.html">Home</a>
-            <a href="projects.html">Projects</a>
-            <a href="labs.html">Labs</a>
-            <a href="arcade.html">Arcade</a>
-            <a href="about.html">About</a>
+            <a href="/">Home</a>
+            <a href="/projects/">Projects</a>
+            <a href="/labs/">Labs</a>
+            <a href="/arcade/">Arcade</a>
+            <a href="/about/">About</a>
         </nav>
     `;
 
-    // Automatically detect the current page
-    const currentPage =
-        window.location.pathname.split("/").pop()
-        || "index.html";
+    const path = window.location.pathname
+        .replace(/index\.html$/, "")
+        .replace(/\/+$/, "") || "/";
 
     header.querySelectorAll("nav a").forEach(link => {
-        if (link.getAttribute("href") === currentPage) {
+        const href = link.getAttribute("href")
+            .replace(/\/+$/, "") || "/";
+
+        if (
+            path === href ||
+            (href !== "/" && path.startsWith(href + "/"))
+        ) {
             link.setAttribute("aria-current", "page");
         }
     });

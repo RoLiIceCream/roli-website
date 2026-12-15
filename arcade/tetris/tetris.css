@@ -1,0 +1,87 @@
+
+.tetris-page {
+    text-align: center;
+    max-width: 650px;
+}
+
+.tetris-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(100px, 140px);
+    justify-content: center;
+    align-items: start;
+    gap: 15px;
+}
+
+.board-container {
+    position: relative;
+}
+
+#board {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid cyan;
+    background: black;
+}
+
+#message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: black;
+    border: 1px solid cyan;
+    padding: 15px;
+    width: 85%;
+    pointer-events: none;
+}
+
+.game-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.stat {
+    border: 1px solid cyan;
+    padding: 10px;
+    font-size: 12px;
+}
+
+.stat h2 {
+    margin: 5px 0;
+    font-size: 20px;
+}
+
+.stat canvas {
+    display: block;
+    width: 100%;
+    max-width: 100px;
+    margin: auto;
+}
+
+.game-controls {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.game-controls button {
+    touch-action: manipulation;
+}
+
+@media (max-width: 400px) {
+    .tetris-layout {
+        gap: 8px;
+    }
+
+    .stat {
+        padding: 5px;
+    }
+
+    .game-controls button {
+        padding: 10px;
+    }
+}

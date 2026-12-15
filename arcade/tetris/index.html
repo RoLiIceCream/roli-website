@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris | RoLiIceCream</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/arcade/tetris/tetris.css">
+</head>
+
+<body>
+
+    <script src="/header.js"></script>
+
+    <main class="tetris-page">
+
+        <a href="/arcade/">&lt; Back to Arcade</a>
+
+        <h1>TETRIS</h1>
+
+        <div class="tetris-layout">
+
+            <div class="board-container">
+                <canvas id="board" width="240" height="480"></canvas>
+                <div id="message">Press Start</div>
+            </div>
+
+            <aside class="game-sidebar">
+
+                <div class="stat">
+                    SCORE
+                    <h2 id="score">0</h2>
+                </div>
+
+                <div class="stat">
+                    HIGH SCORE
+                    <h2 id="high-score">0</h2>
+                </div>
+
+                <div class="stat">
+                    LEVEL
+                    <h2 id="level">1</h2>
+                    LINES
+                    <h2 id="lines">0</h2>
+                </div>
+
+                <div class="stat">
+                    NEXT
+                    <canvas id="next" width="100" height="80"></canvas>
+                </div>
+
+                <div class="stat">
+                    HOLD
+                    <canvas id="hold" width="100" height="80"></canvas>
+                </div>
+
+            </aside>
+
+        </div>
+
+        <div class="game-controls">
+            <button id="start">Start</button>
+            <button id="pause">Pause</button>
+            <button id="restart">Restart</button>
+        </div>
+
+        <div class="game-controls">
+            <button data-action="left">←</button>
+            <button data-action="down">↓</button>
+            <button data-action="right">→</button>
+            <button data-action="rotate">↻</button>
+            <button data-action="drop">Drop</button>
+            <button data-action="hold">Hold</button>
+        </div>
+
+        <h2>Controls</h2>
+
+        <p>← → : Move</p>
+        <p>↓ : Soft drop</p>
+        <p>↑ / Z : Rotate</p>
+        <p>Space : Hard drop</p>
+        <p>C : Hold</p>
+        <p>P : Pause</p>
+        <p>R : Restart</p>
+
+    </main>
+
+    <script src="tetris.js"></script>
+    <script src="footer.js"></script>
+
+</body>
+</html>
