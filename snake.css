@@ -1,0 +1,84 @@
+
+.snake-page {
+    text-align: center;
+    max-width: 550px;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 15px;
+    font-size: 14px;
+}
+
+.game-container {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    margin: auto;
+}
+
+#game {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid cyan;
+    background: black;
+    image-rendering: pixelated;
+}
+
+#game-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: black;
+    border: 1px solid cyan;
+    padding: 20px;
+    font-size: 20px;
+    pointer-events: none;
+}
+
+.game-buttons {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.direction-controls {
+    display: grid;
+    grid-template-columns: repeat(3, 55px);
+    grid-template-rows: repeat(2, 55px);
+    justify-content: center;
+    gap: 6px;
+    margin-top: 25px;
+}
+
+.direction-controls button {
+    font-size: 24px;
+    padding: 0;
+    touch-action: manipulation;
+}
+
+.up {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.left {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.down {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.right {
+    grid-column: 3;
+    grid-row: 2;
+}
