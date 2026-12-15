@@ -522,7 +522,7 @@
 
                 pending = {
                     b,
-                    p: local(b, p)
+                    p: local(b, snapPoint(p))
                 };
 
                 $('tool-status').textContent =
@@ -548,14 +548,14 @@
 
             remember();
 
-            const pb = local(b, p);
-
+            const attachment = snapPoint(p);
+            const pb = local(b, attachment);
             // Align the attachment points of a hinge.
 
             if (tool === 'hinge' && b) {
                 Body.setPosition(
                     b,
-                    Vector.add(b.position, Vector.sub(first, p))
+                    Vector.add(b.position, Vector.sub(first, attachment))
                 );
             }
 
@@ -572,7 +572,7 @@
 
                 length: tool === 'hinge'
                     ? 0
-                    : Vector.magnitude(Vector.sub(first, p)),
+                    : Vector.magnitude(Vector.sub(first, attachment)),
 
                 stiffness: tool === 'spring' ? 0.04 : 0.95,
                 damping: tool === 'spring' ? 0.1 : 0.05
@@ -622,10 +622,10 @@
         drag.moved = true;
 
         if (paused || drag.b.isStatic) {
-            Body.setPosition(
+          Body.setPosition(
                 drag.b,
-                Vector.add(p, drag.offset)
-            );
+                snapPoint(Vector.add(p, drag.offset))
+);
         } else {
             if (!drag.joint) {
                 drag.joint = Constraint.create({
@@ -1045,12 +1045,446 @@
         }
     });
 
+
+    // WORLD MANAGEMENT
+
+    const SAVE_KEY = 'roli-physics-autosave-v1';
+    const PREF_KEY = 'roli-physics-preferences-v1';
+
+    function status(message) {
+        $('save-status').textContent = message;
+    }
+
+    function gridSettings() {
+        return {
+            grid: $('grid-toggle').checked,
+            snap: $('snap-toggle').checked,
+            spacing: Number($('grid-spacing').value)
+        };
+    }
+
+    function snapPoint(p) {
+        if (!$('snap-toggle').checked) return p;
+
+        const spacing = Number($('grid-spacing').value);
+
+        return {
+            x: Math.round(p.x / spacing) * spacing,
+            y: Math.round(p.y / spacing) * spacing
+        };
+    }
+
+    function exportWorld() {
+        return {
+            format: 'RoLiIceCream Physics World',
+            version: 1,
+            savedAt: new Date().toISOString(),
+            world: snapshot(),
+            grid: gridSettings()
+        };
+    }
+
+    function download(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+
+        a.href = url;
+        a.download = filename;
+
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(url);
+        }, 1000);
+    }
+
+    function timestamp() {
+        return new Date()
+            .toISOString()
+            .replace(/[:.]/g, '-');
+    }
+
+    function saveWorld() {
+        const data = JSON.stringify(
+            exportWorld(), null, 2
+        );
+
+        download(
+            new Blob([data], {
+                type: 'application/json'
+            }),
+            'RoLi-World-' + timestamp() + '.json'
+        );
+
+        status('World exported successfully');
+    }
+
+    // VALIDATE IMPORTED WORLD FILES
+
+    function validateWorld(data) {
+        const fail = () => {
+            throw new Error('Invalid world file');
+        };
+
+        const number = (v, min, max) =>
+            typeof v === 'number' &&
+            Number.isFinite(v) &&
+            v >= min &&
+            v <= max;
+
+        const point = p =>
+            p &&
+            number(p.x, -1000000, 1000000) &&
+            number(p.y, -1000000, 1000000);
+
+        if (
+            !data ||
+            data.format !== 'RoLiIceCream Physics World' ||
+            data.version !== 1
+        ) fail();
+
+        const s = data.world;
+
+        if (
+            !s ||
+            !Array.isArray(s.bodies) ||
+            !Array.isArray(s.connections) ||
+            s.bodies.length > MAX_OBJECTS ||
+            s.connections.length > 1000
+        ) fail();
+
+        for (const b of s.bodies) {
+            if (
+                !b ||
+                !point(b) ||
+                !number(b.radius, 0, 500) ||
+                !number(b.w, 1, 1000) ||
+                !number(b.h, 1, 1000) ||
+                !number(b.mass, 0.1, 100) ||
+                !number(b.angle, -1000000, 1000000) ||
+                !number(b.restitution, 0, 1) ||
+                !number(b.friction, 0, 1) ||
+                !point(b.velocity) ||
+                !number(b.angularVelocity, -10000, 10000) ||
+                typeof b.static !== 'boolean'
+            ) fail();
+        }
+
+        for (const c of s.connections) {
+            if (
+                !c ||
+                !Number.isInteger(c.a) ||
+                !Number.isInteger(c.b) ||
+                c.a < 0 ||
+                c.a >= s.bodies.length ||
+                c.b < -1 ||
+                c.b >= s.bodies.length ||
+                c.a === c.b ||
+                !point(c.pa) ||
+                !point(c.pb) ||
+                !['spring', 'rope', 'rod',
+                    'hinge', 'anchor'].includes(c.type) ||
+                !number(c.length, 0, 1500) ||
+                !number(c.stiffness, 0.01, 1) ||
+                !number(c.damping, 0, 1)
+            ) fail();
+        }
+
+        const limits = {
+            gravity: [-20, 30],
+            speed: [0.1, 2],
+            bounce: [0, 100],
+            friction: [0, 100],
+            mass: [0.1, 10],
+            size: [20, 100]
+        };
+
+        if (!s.settings) fail();
+
+        for (const [key, range] of Object.entries(limits)) {
+            const value = s.settings[key];
+
+            if (
+                value === '' ||
+                value === null ||
+                !['string', 'number'].includes(typeof value) ||
+                !number(Number(value), ...range)
+            ) fail();
+        }
+
+        if (typeof s.vectors !== 'boolean') fail();
+
+        if (
+            !data.grid ||
+            typeof data.grid.grid !== 'boolean' ||
+            typeof data.grid.snap !== 'boolean' ||
+            !number(data.grid.spacing, 10, 100)
+        ) fail();
+
+        return data;
+    }
+
+    function importWorld(data, recordHistory = true) {
+        validateWorld(data);
+
+        if (recordHistory) remember();
+
+        setPaused(true);
+        restore(data.world);
+
+        $('grid-toggle').checked = data.grid.grid;
+        $('snap-toggle').checked = data.grid.snap;
+        $('grid-spacing').value = data.grid.spacing;
+
+        $('grid-spacing-value').textContent =
+            $('grid-spacing').value;
+
+        status('World loaded successfully');
+    }
+
+    // LOAD WORLD
+
+    $('load-world').onclick = () => {
+        $('world-file').click();
+    };
+
+    $('world-file').onchange = async () => {
+        const file = $('world-file').files[0];
+
+        if (!file) return;
+
+        try {
+            if (file.size > 2000000) {
+                throw new Error('World file is too large');
+            }
+
+            const data = JSON.parse(await file.text());
+
+            importWorld(data);
+            autosaveWorld();
+
+        } catch (error) {
+            status('Load failed: ' + error.message);
+        }
+
+        $('world-file').value = '';
+    };
+
+    $('save-world').onclick = saveWorld;
+
+    // NEW WORLD
+
+    $('new-world').onclick = () => {
+        if (!confirm('Create a new empty world?')) return;
+
+        remember();
+        reset();
+        clearObjects();
+        setPaused(true);
+
+        status('New world created');
+
+        autosaveWorld();
+    };
+
+    // AUTOSAVE
+
+    function autosaveWorld() {
+        if (!$('autosave').checked) return;
+
+        try {
+            localStorage.setItem(
+                SAVE_KEY,
+                JSON.stringify(exportWorld())
+            );
+
+            status(
+                'Autosaved at ' +
+                new Date().toLocaleTimeString()
+            );
+
+        } catch {
+            status('Autosave unavailable');
+        }
+    }
+
+    function restoreAutosave() {
+        try {
+            $('autosave').checked =
+                localStorage.getItem(PREF_KEY) !== 'off';
+
+            if (!$('autosave').checked) return;
+
+            const saved = localStorage.getItem(SAVE_KEY);
+
+            if (!saved) return;
+
+            importWorld(JSON.parse(saved), false);
+
+            status('Previous world recovered');
+
+        } catch {
+            status('Unable to recover previous world');
+        }
+    }
+
+    $('autosave').onchange = () => {
+        try {
+            localStorage.setItem(
+                PREF_KEY,
+                $('autosave').checked ? 'on' : 'off'
+            );
+
+            if ($('autosave').checked) {
+                autosaveWorld();
+            } else {
+                localStorage.removeItem(SAVE_KEY);
+                status('Autosave disabled');
+            }
+
+        } catch {
+            status('Browser storage unavailable');
+        }
+    };
+
+    setInterval(autosaveWorld, 5000);
+
+    window.addEventListener('pagehide', autosaveWorld);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) autosaveWorld();
+    });
+
+    // CONSTRUCTION GRID
+
+    $('grid-spacing').oninput = () => {
+        $('grid-spacing-value').textContent =
+            $('grid-spacing').value;
+    };
+
+    Events.on(render, 'afterRender', () => {
+        if (!$('grid-toggle').checked) return;
+
+        const ctx = render.context;
+        const spacing = Number($('grid-spacing').value);
+
+        Render.startViewTransform(render);
+
+        ctx.save();
+
+        ctx.strokeStyle = '#00FFFF';
+        ctx.globalAlpha = 0.15;
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+
+        for (let x = 0; x <= WIDTH; x += spacing) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, HEIGHT);
+        }
+
+        for (let y = 0; y <= HEIGHT; y += spacing) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(WIDTH, y);
+        }
+
+        ctx.stroke();
+        ctx.restore();
+
+        Render.endViewTransform(render);
+    });
+
+    // SCREENSHOT EXPORT
+
+    $('screenshot').onclick = () => {
+        render.canvas.toBlob(blob => {
+            if (!blob) {
+                status('Screenshot failed');
+                return;
+            }
+
+            download(
+                blob,
+                'RoLi-Physics-' + timestamp() + '.png'
+            );
+
+            status('Screenshot exported');
+
+        }, 'image/png');
+    };
+
+    // FULLSCREEN
+
+    async function toggleFullscreen() {
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else if ($('world').requestFullscreen) {
+                await $('world').requestFullscreen();
+            } else {
+                status('Fullscreen is not supported');
+            }
+
+        } catch {
+            status('Fullscreen unavailable');
+        }
+    }
+
+    $('fullscreen').onclick = toggleFullscreen;
+
+    // WORLD MANAGEMENT SHORTCUTS
+
+    document.addEventListener('keydown', e => {
+        const key = e.key.toLowerCase();
+        const mod = e.metaKey || e.ctrlKey;
+
+        if (mod && key === 's') {
+            e.preventDefault();
+            saveWorld();
+            return;
+        }
+
+        if (mod && key === 'o') {
+            e.preventDefault();
+            $('world-file').click();
+            return;
+        }
+
+        if (
+            mod ||
+            e.altKey ||
+            e.repeat ||
+            e.target.closest(
+                'input,textarea,select,[contenteditable]'
+            )
+        ) return;
+
+        if (key === 'f') {
+            e.preventDefault();
+            toggleFullscreen();
+        }
+
+        if (key === 'g') {
+            e.preventDefault();
+
+            const control = e.shiftKey
+                ? $('snap-toggle')
+                : $('grid-toggle');
+
+            control.checked = !control.checked;
+        }
+    });
+
+
     // INITIALIZE PHYSICS SANDBOX
 
-    reset();
-    historyButtons();
+reset();
+restoreAutosave();
+historyButtons();
 
-    Render.run(render);
-    Runner.run(runner, engine);
+Render.run(render);
+Runner.run(runner, engine);
 
 })();

@@ -22,6 +22,52 @@
 
         <p>Create objects and experiment with physics.</p>
 
+        <div class="settings" id="world-management">
+    <h2>World Management</h2>
+
+    <div class="physics-buttons">
+        <button id="new-world">New World</button>
+        <button id="save-world">Save</button>
+        <button id="load-world">Load</button>
+        <button id="screenshot">Screenshot</button>
+        <button id="fullscreen">Fullscreen</button>
+    </div>
+
+    <input id="world-file"
+        type="file"
+        accept=".json,application/json"
+        hidden>
+
+    <label>
+        <input id="autosave" type="checkbox" checked>
+        Autosave
+    </label>
+
+    <label>
+        <input id="grid-toggle" type="checkbox">
+        Show construction grid
+    </label>
+
+    <label>
+        <input id="snap-toggle" type="checkbox">
+        Snap to grid
+    </label>
+
+    <label>
+        Grid spacing:
+        <span id="grid-spacing-value">25</span> px
+
+        <input id="grid-spacing"
+            type="range"
+            min="10"
+            max="100"
+            step="5"
+            value="25">
+    </label>
+
+    <p id="save-status" role="status">Ready</p>
+</div>
+
         <div id="world"></div>
 
         <div id="stats">Objects: 0 | FPS: 0</div>

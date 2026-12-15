@@ -119,3 +119,31 @@
 #world.connecting canvas {
     cursor: crosshair;
 }
+#save-status {
+    font-size: 13px;
+    opacity: 0.8;
+}
+
+#world:fullscreen {
+    background: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+}
+
+#world:fullscreen canvas {
+    width: min(100vw, 180vh) !important;
+    height: auto !important;
+    max-height: 100vh;
+    object-fit: contain;
+}
+
+#world-management input[type="checkbox"] {
+    accent-color: #00FFFF;
+}
+
+#world-management input[type="range"] {
+    accent-color: #00FFFF;
+    width: 100%;
+}
