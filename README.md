@@ -2,8 +2,8 @@
 # RoLiIceCream
 
 [![Version](https://img.shields.io/github/v/release/RoLiIceCream/roli-website?label=version&color=00FFFF&labelColor=000000)](https://github.com/RoLiIceCream/roli-website/releases/latest)
-![Status](https://img.shields.io/badge/status-live-00FFFF?labelColor=000000)
-![Hosting](https://img.shields.io/badge/hosting-GitHub_Pages-00FFFF?labelColor=000000)
+[![Website Status](https://img.shields.io/website?url=https%3A%2F%2Froliicecream.com&up_message=online&down_message=offline&up_color=00FF00&down_color=FF0000&label=status&labelColor=000000)](https://roliicecream.com/)
+
 
 <img src="logo.png" width="120" alt="RoLiIceCream Logo">
 
