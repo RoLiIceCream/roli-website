@@ -57,6 +57,49 @@
     </fieldset>
 </div>
 
+<div class="settings" id="mechanical-tools">
+    <h2>Mechanical Engineering</h2>
+
+    <div class="physics-buttons">
+        <button data-tool="select">Select</button>
+        <button data-tool="spring">Spring</button>
+        <button data-tool="rope">Rope</button>
+        <button data-tool="rod">Rod</button>
+        <button data-tool="hinge">Hinge</button>
+        <button data-tool="anchor">Anchor</button>
+    </div>
+
+    <p id="tool-status">Select mode</p>
+
+    <h2>Connection Inspector</h2>
+
+    <p id="connection-info">No connection selected</p>
+
+    <fieldset id="connection-controls" disabled>
+        <label>
+            Length (px)
+            <input id="connection-length"
+                type="number" min="0" max="1500" step="1">
+        </label>
+
+        <label>
+            Stiffness (%)
+            <input id="connection-stiffness"
+                type="number" min="1" max="100" step="1">
+        </label>
+
+        <label>
+            Damping (%)
+            <input id="connection-damping"
+                type="number" min="0" max="100" step="1">
+        </label>
+
+        <div class="physics-buttons">
+            <button id="disconnect">Disconnect</button>
+        </div>
+    </fieldset>
+</div>
+
         <div class="physics-buttons">
             <button id="circle">Circle</button>
             <button id="square">Square</button>

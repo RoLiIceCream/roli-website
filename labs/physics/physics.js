@@ -1,42 +1,24 @@
 
 (() => {
-
-    if (typeof Matter === "undefined") {
-        document.getElementById("world").textContent =
-            "Physics engine failed to load. Please reload.";
+    if (typeof Matter === 'undefined') {
+        document.getElementById('world').textContent = 'Physics engine failed to load. Please reload.';
         return;
     }
 
-    const {
-        Engine,
-        Render,
-        Runner,
-        Bodies,
-        Body,
-        Composite,
-        Mouse,
-        MouseConstraint,
-        Events
-    } = Matter;
-
+    const {Engine, Render, Runner, Bodies, Body, Composite, Constraint, Events, Query, Vector} = Matter;
     const $ = id => document.getElementById(id);
+    const WIDTH = 900, HEIGHT = 500, MAX_OBJECTS = 150, HISTORY_LIMIT = 100;
 
-    const WIDTH = 900;
-    const HEIGHT = 500;
-    const MAX_OBJECTS = 150;
-
-    const engine = Engine.create();
-
-    engine.gravity.y = 1;
+    const engine = Engine.create({constraintIterations: 4});
 
     const render = Render.create({
-        element: $("world"),
-        engine: engine,
+        element: $('world'),
+        engine,
         options: {
             width: WIDTH,
             height: HEIGHT,
             wireframes: false,
-            background: "#000000",
+            background: '#000000',
             pixelRatio: window.devicePixelRatio || 1
         }
     });
@@ -44,776 +26,1031 @@
     const runner = Runner.create();
 
     const objects = [];
-
-
-let selected = null;
-
-const undoStack = [];
-const redoStack = [];
-
-const HISTORY_LIMIT = 100;
-
-function snapshot() {
-    return objects.map(body => ({
-        vertices: body.vertices.map(v => ({
-            x: v.x,
-            y: v.y
-        })),
-        x: body.position.x,
-        y: body.position.y,
-        angle: body.angle,
-        mass: body.isStatic
-            ? (body._original?.mass || 1)
-            : body.mass,
-        isStatic: body.isStatic,
-        restitution: body.restitution,
-        friction: body.friction,
-        velocity: { ...body.velocity },
-        angularVelocity: body.angularVelocity,
-        circleRadius: body.circleRadius || 0
-    }));
-}
-
-function updateHistoryButtons() {
-    $("undo").disabled = undoStack.length === 0;
-    $("redo").disabled = redoStack.length === 0;
-}
-
-function remember() {
-    undoStack.push(snapshot());
-
-    if (undoStack.length > HISTORY_LIMIT) {
-        undoStack.shift();
-    }
-
-    redoStack.length = 0;
-
-    updateHistoryButtons();
-}
-
-function restore(data) {
-    clearObjects();
-    selected = null;
-
-    data.forEach(item => {
-        const options = {
-            restitution: item.restitution,
-            friction: item.friction,
-            frictionAir: 0.001,
-            render: { ...objectStyle }
-        };
-
-        const body = item.circleRadius
-            ? Bodies.circle(
-                item.x, item.y,
-                item.circleRadius, options
-            )
-            : Bodies.fromVertices(
-                item.x, item.y,
-                [item.vertices], options
-            );
-
-        Body.setMass(body, item.mass);
-
-        if (item.circleRadius) {
-            Body.setAngle(body, item.angle);
-        } else {
-            body.angle = item.angle;
-            body.anglePrev = item.angle;
-        }
-
-        Body.setStatic(body, item.isStatic);
-
-        if (!item.isStatic) {
-            Body.setVelocity(body, item.velocity);
-            Body.setAngularVelocity(
-                body, item.angularVelocity
-            );
-        }
-
-        objects.push(body);
-        Composite.add(engine.world, body);
-    });
-
-    updateInspector();
-    updateHistoryButtons();
-}
-
-function undo() {
-    if (!undoStack.length) return;
-
-    redoStack.push(snapshot());
-    restore(undoStack.pop());
-}
-
-function redo() {
-    if (!redoStack.length) return;
-
-    undoStack.push(snapshot());
-    restore(redoStack.pop());
-}
-
-function updateInspector() {
-    $("object-controls").disabled = !selected;
-
-    $("selection-info").textContent = selected
-        ? "Selected object #" + selected.id
-        : "No object selected";
-
-    if (!selected) return;
-
-    $("object-mass").value = selected.isStatic
-        ? selected._original?.mass || 1
-        : selected.mass.toFixed(2);
-
-    $("object-angle").value = Math.round(
-        selected.angle * 180 / Math.PI
-    );
-
-    $("freeze").textContent = selected.isStatic
-        ? "Unfreeze"
-        : "Freeze";
-}
-
-function selectObject(body) {
-    selected = body;
-    updateInspector();
-}
-
-function deleteSelected() {
-    if (!selected) return;
-
-    remember();
-
-    Composite.remove(engine.world, selected);
-
-    objects.splice(objects.indexOf(selected), 1);
-
-    selectObject(null);
-}
-
-function duplicateSelected() {
-    if (!selected || objects.length >= MAX_OBJECTS) return;
-
-    remember();
-
-    const body = selected;
-
-    const options = {
-        restitution: body.restitution,
-        friction: body.friction,
-        render: { ...objectStyle }
-    };
-
-    const copy = body.circleRadius
-        ? Bodies.circle(
-            body.position.x + 30,
-            body.position.y - 30,
-            body.circleRadius,
-            options
-        )
-        : Bodies.fromVertices(
-            body.position.x + 30,
-            body.position.y - 30,
-            [body.vertices],
-            options
-        );
-
-    Body.setMass(
-        copy,
-        body.isStatic
-            ? body._original?.mass || 1
-            : body.mass
-    );
-
-    Body.setStatic(copy, body.isStatic);
-
-    objects.push(copy);
-    Composite.add(engine.world, copy);
-
-    selectObject(copy);
-}
-
-
-    let paused = false;
-    let showVectors = false;
-    let fps = 0;
+    const connections = [];
+    const undoStack = [];
+    const redoStack = [];
 
     const objectStyle = {
-        fillStyle: "#000000",
-        strokeStyle: "#00FFFF",
+        fillStyle: '#000000',
+        strokeStyle: '#00FFFF',
         lineWidth: 2
     };
 
     const wallStyle = {
-        fillStyle: "#00FFFF",
-        strokeStyle: "#00FFFF",
+        fillStyle: '#00FFFF',
+        strokeStyle: '#00FFFF',
         lineWidth: 1
     };
 
-    const walls = [
+    let selected = null;
+    let selectedConnection = null;
+    let tool = 'select';
+    let pending = null;
+    let drag = null;
+    let paused = false;
+    let showVectors = false;
+    let fps = 0;
 
+    Composite.add(engine.world, [
         Bodies.rectangle(
             WIDTH / 2, HEIGHT + 24,
             WIDTH + 100, 50,
-            { isStatic: true, render: wallStyle }
+            {isStatic: true, render: wallStyle}
         ),
-
         Bodies.rectangle(
             WIDTH / 2, -24,
             WIDTH + 100, 50,
-            { isStatic: true, render: wallStyle }
+            {isStatic: true, render: wallStyle}
         ),
-
         Bodies.rectangle(
             -24, HEIGHT / 2,
             50, HEIGHT + 100,
-            { isStatic: true, render: wallStyle }
+            {isStatic: true, render: wallStyle}
         ),
-
         Bodies.rectangle(
             WIDTH + 24, HEIGHT / 2,
             50, HEIGHT + 100,
-            { isStatic: true, render: wallStyle }
+            {isStatic: true, render: wallStyle}
         )
+    ]);
 
-    ];
+    const massOf = b => b.plugin.roliMass || 1;
 
-    Composite.add(engine.world, walls);
-
-    const mouse = Mouse.create(render.canvas);
-
-    const mouseConstraint = MouseConstraint.create(
-        engine,
-        {
-            mouse: mouse,
-            constraint: {
-                stiffness: 0.2,
-                render: {
-                    visible: false
-                }
-            }
-        }
-    );
-
-    Composite.add(engine.world, mouseConstraint);
-
-    render.mouse = mouse;
-
-    // Match mouse coordinates to the responsive canvas.
-
-    function updateMouseScale() {
-
-        const rect = render.canvas.getBoundingClientRect();
-
-        if (!rect.width || !rect.height) return;
-
-        Mouse.setScale(mouse, {
-            x: WIDTH / rect.width *
-                render.canvas.clientWidth / WIDTH,
-            y: HEIGHT / rect.height *
-                render.canvas.clientHeight / HEIGHT
-        });
-
+    function setMass(b, m) {
+        b.plugin.roliMass = m;
+        if (!b.isStatic) Body.setMass(b, m);
     }
 
-    window.addEventListener("resize", updateMouseScale);
+    function freeze(b, value) {
+        Body.setStatic(b, value);
+        if (!value) Body.setMass(b, massOf(b));
+    }
 
-    updateMouseScale();
+    function local(b, p) {
+        return b
+            ? Vector.rotate(Vector.sub(p, b.position), -b.angle)
+            : {...p};
+    }
 
-    function addObject(type) {
+    function world(b, p) {
+        return b
+            ? Vector.add(b.position, Vector.rotate(p, b.angle))
+            : {...p};
+    }
 
-        if (objects.length >= MAX_OBJECTS) return;
+    function ends(c) {
+        return [world(c.a, c.pa), world(c.b, c.pb)];
+    }
 
-        const size = Number($("size").value);
-
-        const x = 100 + Math.random() * (WIDTH - 200);
-        const y = 60 + Math.random() * 80;
-
+    function makeBody(d) {
         const options = {
-            restitution: Number($("bounce").value) / 100,
-            friction: Number($("friction").value) / 100,
+            restitution: d.restitution,
+            friction: d.friction,
             frictionAir: 0.001,
-            render: { ...objectStyle }
+            render: {...objectStyle}
         };
 
-        let body;
+        const b = d.radius
+            ? Bodies.circle(d.x, d.y, d.radius, options)
+            : Bodies.rectangle(d.x, d.y, d.w, d.h, options);
 
-        switch (type) {
+        b.plugin.roliShape = {
+            radius: d.radius,
+            w: d.w,
+            h: d.h
+        };
 
-            case "circle":
+        setMass(b, d.mass);
+        Body.setAngle(b, d.angle || 0);
+        freeze(b, !!d.static);
 
-                body = Bodies.circle(
-                    x, y, size / 2, options
-                );
-
-                break;
-
-            case "square":
-
-                body = Bodies.rectangle(
-                    x, y, size, size, options
-                );
-
-                break;
-
-            case "rectangle":
-
-                body = Bodies.rectangle(
-                    x, y, size * 2, size, options
-                );
-
-                break;
-
-            case "platform":
-
-                body = Bodies.rectangle(
-                    x, HEIGHT / 2,
-                    size * 3, 15,
-                    {
-                        ...options,
-                        isStatic: true
-                    }
-                );
-
-                break;
-
+        if (!b.isStatic) {
+            Body.setVelocity(b, d.velocity || {x: 0, y: 0});
+            Body.setAngularVelocity(b, d.angularVelocity || 0);
         }
 
-        if (!body) return;
+        objects.push(b);
+        Composite.add(engine.world, b);
 
-        if (!body.isStatic) {
+        return b;
+    }
 
-            Body.setMass(
-                body,
-                Number($("mass").value)
-            );
+    function bodyData(b) {
+        return {
+            ...b.plugin.roliShape,
+            x: b.position.x,
+            y: b.position.y,
+            angle: b.angle,
+            mass: massOf(b),
+            static: b.isStatic,
+            restitution: b.restitution,
+            friction: b.friction,
+            velocity: {...b.velocity},
+            angularVelocity: b.angularVelocity
+        };
+    }
 
+    function makeConnection(d) {
+        const c = {
+            ...d,
+            pa: {...d.pa},
+            pb: {...d.pb}
+        };
+
+        c.joint = Constraint.create({
+            bodyA: c.a || null,
+            bodyB: c.b || null,
+            pointA: c.a
+                ? Vector.rotate(c.pa, c.a.angle)
+                : {...c.pa},
+            pointB: c.b
+                ? Vector.rotate(c.pb, c.b.angle)
+                : {...c.pb},
+            length: c.length,
+            stiffness: c.stiffness,
+            damping: c.damping,
+            render: {visible: false}
+        });
+
+        connections.push(c);
+        Composite.add(engine.world, c.joint);
+
+        return c;
+    }
+
+    function removeConnection(c) {
+        Composite.remove(engine.world, c.joint);
+        connections.splice(connections.indexOf(c), 1);
+
+        if (selectedConnection === c) {
+            selectedConnection = null;
+        }
+    }
+
+    // UNDO AND REDO
+
+    function snapshot() {
+        return {
+            bodies: objects.map(bodyData),
+
+            connections: connections.map(c => ({
+                a: objects.indexOf(c.a),
+                b: objects.indexOf(c.b),
+                pa: {...c.pa},
+                pb: {...c.pb},
+                type: c.type,
+                length: c.length,
+                stiffness: c.stiffness,
+                damping: c.damping
+            })),
+
+            settings: Object.fromEntries(
+                ['gravity', 'speed', 'bounce', 'friction', 'mass', 'size']
+                    .map(k => [k, $(k).value])
+            ),
+
+            vectors: showVectors
+        };
+    }
+
+    function historyButtons() {
+        $('undo').disabled = !undoStack.length;
+        $('redo').disabled = !redoStack.length;
+    }
+
+    function remember(s = snapshot()) {
+        undoStack.push(s);
+
+        if (undoStack.length > HISTORY_LIMIT) {
+            undoStack.shift();
         }
 
-        objects.push(body);
-
-        Composite.add(engine.world, body);
-
+        redoStack.length = 0;
+        historyButtons();
     }
 
     function clearObjects() {
+        endDrag(false);
 
-        mouseConstraint.body = null;
-        mouseConstraint.constraint.bodyB = null;
+        [...connections].forEach(removeConnection);
 
-        objects.forEach(body => {
-            Composite.remove(engine.world, body);
+        objects.forEach(b => {
+            Composite.remove(engine.world, b);
         });
 
         objects.length = 0;
+        selected = null;
+        selectedConnection = null;
+        pending = null;
 
+        updateInspector();
     }
 
-    function setGravity(value) {
+    function restore(s) {
+        clearObjects();
 
-        $("gravity").value = value;
-        $("gravity-value").textContent = value;
+        s.bodies.forEach(makeBody);
 
-        engine.gravity.y = Number(value) / 9.8;
+        s.connections.forEach(c => {
+            makeConnection({
+                ...c,
+                a: objects[c.a] || null,
+                b: objects[c.b] || null
+            });
+        });
 
+        Object.entries(s.settings).forEach(([k, v]) => {
+            $(k).value = v;
+            $(k + '-value').textContent = v;
+        });
+
+        setGravity(s.settings.gravity);
+        engine.timing.timeScale = Number(s.settings.speed);
+
+        showVectors = s.vectors;
+        $('vectors').checked = showVectors;
+
+        setTool('select');
+        updateInspector();
+        historyButtons();
     }
 
-    function setPaused(value) {
+    function undo() {
+        if (!undoStack.length) return;
 
-        paused = value;
+        endDrag(false);
+        redoStack.push(snapshot());
+        restore(undoStack.pop());
+    }
 
-        runner.enabled = !paused;
+    function redo() {
+        if (!redoStack.length) return;
 
-        $("pause").textContent =
-            paused ? "Resume" : "Pause";
+        endDrag(false);
+        undoStack.push(snapshot());
+        restore(redoStack.pop());
+    }
 
+    // OBJECT AND CONNECTION INSPECTORS
+
+    function updateInspector() {
+        $('object-controls').disabled = !selected;
+
+        $('selection-info').textContent = selected
+            ? 'Selected object #' + selected.id
+            : 'No object selected';
+
+        if (selected) {
+            $('object-mass').value = massOf(selected).toFixed(2);
+            $('object-mass').disabled = selected.isStatic;
+
+            $('object-angle').value = Math.round(
+                selected.angle * 180 / Math.PI
+            );
+
+            $('freeze').textContent = selected.isStatic
+                ? 'Unfreeze'
+                : 'Freeze';
+        }
+
+        $('connection-controls').disabled = !selectedConnection;
+
+        $('connection-info').textContent = selectedConnection
+            ? selectedConnection.type.toUpperCase()
+            : 'No connection selected';
+
+        if (selectedConnection) {
+            $('connection-length').value =
+                Math.round(selectedConnection.length);
+
+            $('connection-length').disabled =
+                selectedConnection.type === 'hinge';
+
+            $('connection-stiffness').value =
+                Math.round(selectedConnection.stiffness * 100);
+
+            $('connection-damping').value =
+                Math.round(selectedConnection.damping * 100);
+        }
+    }
+
+    function select(b = null, c = null) {
+        selected = b;
+        selectedConnection = c;
+        updateInspector();
+    }
+
+    function deleteSelected() {
+        if (!selected && !selectedConnection) return;
+
+        remember();
+
+        if (selectedConnection) {
+            removeConnection(selectedConnection);
+        } else {
+            [...connections]
+                .filter(c => c.a === selected || c.b === selected)
+                .forEach(removeConnection);
+
+            Composite.remove(engine.world, selected);
+            objects.splice(objects.indexOf(selected), 1);
+        }
+
+        select();
+    }
+
+    function duplicate() {
+        if (!selected || objects.length >= MAX_OBJECTS) return;
+
+        remember();
+
+        const d = bodyData(selected);
+
+        select(makeBody({
+            ...d,
+            x: Math.min(WIDTH - 30, d.x + 30),
+            y: Math.max(30, d.y - 30)
+        }));
+    }
+
+    // SIMULATION CONTROLS
+
+    function setPaused(v) {
+        paused = v;
+        runner.enabled = !v;
+        $('pause').textContent = v ? 'Resume' : 'Pause';
+    }
+
+    function setTool(t) {
+        endDrag(true);
+
+        tool = t;
+        pending = null;
+
+        document.querySelectorAll('[data-tool]').forEach(b => {
+            b.classList.toggle('active', b.dataset.tool === t);
+            b.setAttribute(
+                'aria-pressed',
+                String(b.dataset.tool === t)
+            );
+        });
+
+        $('world').classList.toggle('connecting', t !== 'select');
+
+        $('tool-status').textContent =
+            t === 'select'
+                ? 'Select mode: click objects or connections'
+                : t === 'hinge'
+                    ? 'Hinge: click a pivot on an object'
+                    : 'Click the first object';
+
+        if (t !== 'select') {
+            setPaused(true);
+            select();
+        }
+    }
+
+    function addObject(type) {
+        if (objects.length >= MAX_OBJECTS) return;
+
+        const s = Number($('size').value);
+
+        makeBody({
+            x: 100 + Math.random() * (WIDTH - 200),
+
+            y: type === 'platform'
+                ? HEIGHT / 2
+                : 60 + Math.random() * 80,
+
+            radius: type === 'circle' ? s / 2 : 0,
+
+            w: type === 'platform'
+                ? s * 3
+                : type === 'rectangle'
+                    ? s * 2
+                    : s,
+
+            h: type === 'platform' ? 15 : s,
+
+            static: type === 'platform',
+            mass: Number($('mass').value),
+            restitution: Number($('bounce').value) / 100,
+            friction: Number($('friction').value) / 100
+        });
+    }
+
+    function setGravity(v) {
+        $('gravity').value = v;
+        $('gravity-value').textContent = v;
+        engine.gravity.y = Number(v) / 9.8;
     }
 
     function reset() {
-
         clearObjects();
+        setTool('select');
 
-        $("bounce").value = 80;
-        $("friction").value = 10;
-        $("mass").value = 1;
-        $("size").value = 40;
-        $("speed").value = 1;
-
-        $("bounce-value").textContent = 80;
-        $("friction-value").textContent = 10;
-        $("mass-value").textContent = 1;
-        $("size-value").textContent = 40;
-        $("speed-value").textContent = 1;
-
-        $("vectors").checked = false;
+        Object.entries({
+            bounce: 80,
+            friction: 10,
+            mass: 1,
+            size: 40,
+            speed: 1
+        }).forEach(([k, v]) => {
+            $(k).value = v;
+            $(k + '-value').textContent = v;
+        });
 
         showVectors = false;
+        $('vectors').checked = false;
 
         engine.timing.timeScale = 1;
 
         setGravity(9.8);
         setPaused(false);
 
-        addObject("circle");
-        addObject("square");
-        addObject("rectangle");
-
+        ['circle', 'square', 'rectangle'].forEach(addObject);
     }
 
-    ["circle", "square", "rectangle", "platform"]
-        .forEach(type => {
+    // POINTER AND CONSTRUCTION TOOLS
 
-            $(type).addEventListener("click", () => {
-    if (objects.length >= MAX_OBJECTS) return;
+    function pointer(e) {
+        const r = render.canvas.getBoundingClientRect();
 
-    remember();
-    addObject(type);
-});
+        return {
+            x: (e.clientX - r.left) * WIDTH / r.width,
+            y: (e.clientY - r.top) * HEIGHT / r.height
+        };
+    }
 
-        });
+    function segmentDistance(p, a, b) {
+        const d = Vector.sub(b, a);
 
-$("clear").addEventListener("click", () => {
-    remember();
-    clearObjects();
-    selectObject(null);
-});
+        const t = Math.max(0, Math.min(1,
+            Vector.dot(Vector.sub(p, a), d) /
+            (Vector.dot(d, d) || 1)
+        ));
 
-$("reset").addEventListener("click", () => {
-    remember();
-    reset();
-    selectObject(null);
-});
+        return Vector.magnitude(
+            Vector.sub(p, Vector.add(a, Vector.mult(d, t)))
+        );
+    }
 
-    $("pause").addEventListener("click", () => {
-        setPaused(!paused);
-    });
+    function endDrag(commit) {
+        if (!drag) return;
 
-    $("gravity").addEventListener("input", event => {
-        setGravity(event.target.value);
-    });
+        if (drag.joint) {
+            Composite.remove(engine.world, drag.joint);
+        }
 
-    document.querySelectorAll("[data-gravity]")
-        .forEach(button => {
+        if (commit && drag.moved) {
+            remember(drag.before);
+        }
 
-            button.addEventListener("click", () => {
-                setGravity(button.dataset.gravity);
-            });
+        drag = null;
+    }
 
-        });
+    render.canvas.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
 
-    $("speed").addEventListener("input", event => {
+        const p = pointer(e);
+        const hits = Query.point(objects, p);
+        const b = hits.at(-1) || null;
 
-        const value = Number(event.target.value);
+        if (tool !== 'select') {
+            if (!pending) {
+                if (!b) return;
 
-        $("speed-value").textContent = value;
+                pending = {
+                    b,
+                    p: local(b, p)
+                };
 
-        engine.timing.timeScale = value;
+                $('tool-status').textContent =
+                    tool === 'anchor'
+                        ? 'Click an empty fixed point'
+                        : tool === 'hinge'
+                            ? 'Click another object (or empty space for fixed pivot)'
+                            : 'Click the second object';
 
-    });
-
-    $("bounce").addEventListener("input", event => {
-
-        const value = Number(event.target.value);
-
-        $("bounce-value").textContent = value;
-
-        objects.forEach(body => {
-            body.restitution = value / 100;
-        });
-
-    });
-
-    $("friction").addEventListener("input", event => {
-
-        const value = Number(event.target.value);
-
-        $("friction-value").textContent = value;
-
-        objects.forEach(body => {
-            body.friction = value / 100;
-        });
-
-    });
-
-    $("mass").addEventListener("input", event => {
-
-        const value = Number(event.target.value);
-
-        $("mass-value").textContent = value;
-
-        objects.forEach(body => {
-
-            if (!body.isStatic) {
-                Body.setMass(body, value);
+                return;
             }
 
+            if (b === pending.b) return;
+            if (tool === 'anchor' && b) return;
+
+            if (!b && !['anchor', 'hinge'].includes(tool)) {
+                return;
+            }
+
+            const a = pending.b;
+            const pa = pending.p;
+            const first = world(a, pa);
+
+            remember();
+
+            const pb = local(b, p);
+
+            // Align the attachment points of a hinge.
+
+            if (tool === 'hinge' && b) {
+                Body.setPosition(
+                    b,
+                    Vector.add(b.position, Vector.sub(first, p))
+                );
+            }
+
+            const fixed = tool === 'hinge' && !b
+                ? first
+                : pb;
+
+            const c = makeConnection({
+                a,
+                b,
+                pa,
+                pb: fixed,
+                type: tool,
+
+                length: tool === 'hinge'
+                    ? 0
+                    : Vector.magnitude(Vector.sub(first, p)),
+
+                stiffness: tool === 'spring' ? 0.04 : 0.95,
+                damping: tool === 'spring' ? 0.1 : 0.05
+            });
+
+            setTool('select');
+            select(null, c);
+
+            return;
+        }
+
+        const c = [...connections].reverse().find(c =>
+            segmentDistance(p, ...ends(c)) < 8
+        );
+
+        if (!b && c) {
+            select(null, c);
+            return;
+        }
+
+        select(b);
+
+        if (!b) return;
+
+        drag = {
+            b,
+            offset: Vector.sub(b.position, p),
+            start: p,
+            before: snapshot(),
+            moved: false,
+            joint: null
+        };
+
+        render.canvas.setPointerCapture(e.pointerId);
+    });
+
+    render.canvas.addEventListener('pointermove', e => {
+        if (!drag) return;
+
+        const p = pointer(e);
+
+        if (
+            !drag.moved &&
+            Vector.magnitude(Vector.sub(p, drag.start)) < 3
+        ) return;
+
+        drag.moved = true;
+
+        if (paused || drag.b.isStatic) {
+            Body.setPosition(
+                drag.b,
+                Vector.add(p, drag.offset)
+            );
+        } else {
+            if (!drag.joint) {
+                drag.joint = Constraint.create({
+                    pointA: p,
+                    bodyB: drag.b,
+                    pointB: Vector.neg(drag.offset),
+                    length: 0,
+                    stiffness: 0.2,
+                    render: {visible: false}
+                });
+
+                Composite.add(engine.world, drag.joint);
+            }
+
+            drag.joint.pointA = p;
+        }
+    });
+
+    ['pointerup', 'pointercancel', 'lostpointercapture']
+        .forEach(name => {
+            render.canvas.addEventListener(
+                name,
+                () => endDrag(true)
+            );
         });
 
+    // TENSION-ONLY ROPE APPROXIMATION
+
+    Events.on(engine, 'beforeUpdate', () => {
+        connections.forEach(c => {
+            if (c.type === 'rope') {
+                const [a, b] = ends(c);
+
+                c.joint.stiffness =
+                    Vector.magnitude(Vector.sub(a, b)) > c.length
+                        ? c.stiffness
+                        : 0;
+
+                c.joint.damping = c.joint.stiffness
+                    ? c.damping
+                    : 0;
+            }
+        });
     });
 
-    $("size").addEventListener("input", event => {
+    // BUTTON EVENTS
 
-        $("size-value").textContent =
-            event.target.value;
+    ['circle', 'square', 'rectangle', 'platform']
+        .forEach(t => {
+            $(t).addEventListener('click', () => {
+                if (objects.length < MAX_OBJECTS) {
+                    remember();
+                    addObject(t);
+                }
+            });
+        });
 
+    $('clear').onclick = () => {
+        remember();
+        clearObjects();
+        setTool('select');
+    };
+
+    $('reset').onclick = () => {
+        remember();
+        reset();
+    };
+
+    $('pause').onclick = () => {
+        if (tool !== 'select') {
+            setTool('select');
+        }
+
+        setPaused(!paused);
+    };
+
+    $('undo').onclick = undo;
+    $('redo').onclick = redo;
+    $('duplicate').onclick = duplicate;
+    $('delete-object').onclick = deleteSelected;
+    $('disconnect').onclick = deleteSelected;
+    $('deselect').onclick = () => select();
+
+    $('freeze').onclick = () => {
+        if (selected) {
+            remember();
+            freeze(selected, !selected.isStatic);
+            updateInspector();
+        }
+    };
+
+    $('object-mass').onchange = () => {
+        const v = Number($('object-mass').value);
+
+        if (
+            selected &&
+            !selected.isStatic &&
+            v >= 0.1 &&
+            v <= 100
+        ) {
+            remember();
+            setMass(selected, v);
+        }
+
+        updateInspector();
+    };
+
+    $('object-angle').onchange = () => {
+        const v = Number($('object-angle').value);
+
+        if (selected && Number.isFinite(v)) {
+            remember();
+            Body.setAngle(selected, v * Math.PI / 180);
+        }
+
+        updateInspector();
+    };
+
+    document.querySelectorAll('[data-tool]').forEach(b => {
+        b.onclick = () => setTool(b.dataset.tool);
     });
 
-    $("vectors").addEventListener("change", event => {
-        showVectors = event.target.checked;
+    // CONNECTION PROPERTY EDITING
+
+    ['length', 'stiffness', 'damping'].forEach(k => {
+        $('connection-' + k).onchange = () => {
+            const c = selectedConnection;
+            const v = Number($('connection-' + k).value);
+
+            if (
+                !c ||
+                !Number.isFinite(v) ||
+                v < (k === 'stiffness' ? 1 : 0) ||
+                v > (k === 'length' ? 1500 : 100)
+            ) {
+                updateInspector();
+                return;
+            }
+
+            remember();
+
+            c[k] = k === 'length' ? v : v / 100;
+            c.joint[k] = c[k];
+
+            updateInspector();
+        };
     });
 
-    Events.on(render, "afterRender", () => {
+    // ENVIRONMENT SETTINGS
 
-        if (!showVectors) return;
+    ['gravity', 'speed', 'bounce', 'friction', 'mass', 'size']
+        .forEach(k => {
+            let before = null;
+
+            $(k).addEventListener('pointerdown', () => {
+                before = snapshot();
+            });
+
+            $(k).addEventListener('keydown', () => {
+                if (!before) before = snapshot();
+            });
+
+            $(k).addEventListener('change', () => {
+                if (before) remember(before);
+                before = null;
+            });
+
+            $(k).addEventListener('input', () => {
+                const v = Number($(k).value);
+
+                $(k + '-value').textContent = v;
+
+                if (k === 'gravity') setGravity(v);
+
+                if (k === 'speed') {
+                    engine.timing.timeScale = v;
+                }
+
+                if (k === 'bounce') {
+                    objects.forEach(b => {
+                        b.restitution = v / 100;
+                    });
+                }
+
+                if (k === 'friction') {
+                    objects.forEach(b => {
+                        b.friction = v / 100;
+                    });
+                }
+
+                if (k === 'mass') {
+                    objects.forEach(b => {
+                        if (!b.isStatic) setMass(b, v);
+                    });
+                }
+
+                updateInspector();
+            });
+        });
+
+    document.querySelectorAll('[data-gravity]').forEach(b => {
+        b.onclick = () => {
+            remember();
+            setGravity(b.dataset.gravity);
+        };
+    });
+
+    $('vectors').onchange = () => {
+        showVectors = $('vectors').checked;
+    };
+
+    // CUSTOM CYAN RENDERING
+
+    let lastFrame = performance.now();
+
+    Events.on(render, 'afterRender', () => {
+        const now = performance.now();
+        const delta = now - lastFrame;
+
+        lastFrame = now;
+
+        if (delta > 0) {
+            fps = fps * 0.9 + 1000 / delta * 0.1;
+        }
 
         const ctx = render.context;
 
         Render.startViewTransform(render);
 
-        ctx.strokeStyle = "#00FFFF";
-        ctx.lineWidth = 2;
+        ctx.save();
+        ctx.strokeStyle = '#00FFFF';
+        ctx.fillStyle = '#00FFFF';
 
-        objects.forEach(body => {
+        // Draw mechanical connections.
 
-            if (body.isStatic) return;
+        connections.forEach(c => {
+            const [a, b] = ends(c);
+            const d = Vector.sub(b, a);
+            const len = Vector.magnitude(d);
 
-            const x = body.position.x;
-            const y = body.position.y;
+            ctx.lineWidth = c === selectedConnection ? 4 : 2;
 
-            const vx = body.velocity.x * 5;
-            const vy = body.velocity.y * 5;
-
-            if (Math.hypot(vx, vy) < 2) return;
-
-            const endX = x + vx;
-            const endY = y + vy;
-
-            const angle = Math.atan2(vy, vx);
+            ctx.setLineDash(
+                c.type === 'rope' ? [5, 4] : []
+            );
 
             ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
 
-            ctx.moveTo(x, y);
-            ctx.lineTo(endX, endY);
+            if (c.type === 'spring' && len > 1) {
+                const n = {
+                    x: -d.y / len,
+                    y: d.x / len
+                };
 
-            ctx.lineTo(
-                endX - 8 * Math.cos(angle - Math.PI / 6),
-                endY - 8 * Math.sin(angle - Math.PI / 6)
-            );
+                for (let i = 1; i < 12; i++) {
+                    const p = Vector.add(
+                        Vector.add(a, Vector.mult(d, i / 12)),
+                        Vector.mult(n, i % 2 ? 5 : -5)
+                    );
 
-            ctx.moveTo(endX, endY);
+                    ctx.lineTo(p.x, p.y);
+                }
 
-            ctx.lineTo(
-                endX - 8 * Math.cos(angle + Math.PI / 6),
-                endY - 8 * Math.sin(angle + Math.PI / 6)
-            );
+            } else if (c.type === 'rope' && len < c.length) {
+                ctx.quadraticCurveTo(
+                    (a.x + b.x) / 2,
+                    (a.y + b.y) / 2 +
+                        Math.min(80, (c.length - len) / 2),
+                    b.x,
+                    b.y
+                );
+            }
 
+            ctx.lineTo(b.x, b.y);
             ctx.stroke();
 
+            ctx.setLineDash([]);
+
+            [a, b].forEach(p => {
+                ctx.beginPath();
+
+                ctx.arc(
+                    p.x,
+                    p.y,
+                    c.type === 'hinge' ? 6 : 3,
+                    0,
+                    Math.PI * 2
+                );
+
+                ctx.stroke();
+            });
         });
 
-        Render.endViewTransform(render);
+        // Draw pending attachment point.
 
-    });
+        if (pending) {
+            const p = world(pending.b, pending.p);
 
-    let lastFrame = performance.now();
-
-    Events.on(render, "afterRender", () => {
-
-        const now = performance.now();
-        const delta = now - lastFrame;
-
-        if (delta > 0) {
-            fps = fps * 0.9 + (1000 / delta) * 0.1;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+            ctx.stroke();
         }
 
-        lastFrame = now;
+        // Draw object selection outline.
 
+        if (selected) {
+            const b = selected.bounds;
+
+            ctx.setLineDash([5, 5]);
+            ctx.lineWidth = 1;
+
+            ctx.strokeRect(
+                b.min.x - 6,
+                b.min.y - 6,
+                b.max.x - b.min.x + 12,
+                b.max.y - b.min.y + 12
+            );
+
+            ctx.setLineDash([]);
+        }
+
+        // Draw velocity vectors.
+
+        if (showVectors) {
+            objects.forEach(b => {
+                if (b.isStatic) return;
+
+                const a = b.position;
+                const d = Vector.mult(b.velocity, 5);
+
+                if (Vector.magnitude(d) < 2) return;
+
+                const p = Vector.add(a, d);
+                const angle = Math.atan2(d.y, d.x);
+
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(p.x, p.y);
+
+                for (const sign of [-1, 1]) {
+                    ctx.moveTo(p.x, p.y);
+
+                    ctx.lineTo(
+                        p.x - 8 * Math.cos(
+                            angle + sign * Math.PI / 6
+                        ),
+                        p.y - 8 * Math.sin(
+                            angle + sign * Math.PI / 6
+                        )
+                    );
+                }
+
+                ctx.stroke();
+            });
+        }
+
+        ctx.restore();
+
+        Render.endViewTransform(render);
     });
+
+    // STATISTICS
 
     setInterval(() => {
-
-        $("stats").textContent =
-            "Objects: " + objects.length +
-            " / " + MAX_OBJECTS +
-            " | FPS: " + Math.round(fps) +
-            (paused ? " | PAUSED" : "");
-
+        $('stats').textContent =
+            `Objects: ${objects.length} / ${MAX_OBJECTS}` +
+            ` | Connections: ${connections.length}` +
+            ` | FPS: ${Math.round(fps)}` +
+            (paused ? ' | PAUSED' : '');
     }, 250);
 
-    document.addEventListener("keydown", event => {
+    // KEYBOARD SHORTCUTS
 
+    document.addEventListener('keydown', e => {
         if (
-            event.code === "Space" &&
-            !event.repeat &&
-            !event.target.closest("input, button, a")
+            e.target.closest(
+                'input,textarea,select,[contenteditable]'
+            )
+        ) return;
+
+        const k = e.key.toLowerCase();
+        const mod = e.metaKey || e.ctrlKey;
+
+        if (mod && ['z', 'y', 'd'].includes(k)) {
+            e.preventDefault();
+
+            if (k === 'z' && !e.shiftKey) {
+                undo();
+            } else if (k === 'd') {
+                duplicate();
+            } else {
+                redo();
+            }
+
+        } else if (k === 'delete' || k === 'backspace') {
+            e.preventDefault();
+            deleteSelected();
+
+        } else if (k === 'escape') {
+            setTool('select');
+            select();
+
+        } else if (
+            e.code === 'Space' &&
+            !e.repeat &&
+            !e.target.closest('button,a')
         ) {
-
-            event.preventDefault();
-
-            setPaused(!paused);
-
+            e.preventDefault();
+            $('pause').click();
         }
-
     });
 
-    document.addEventListener("visibilitychange", () => {
-
+    document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             setPaused(true);
         }
-
     });
 
-
-$("undo").addEventListener("click", undo);
-$("redo").addEventListener("click", redo);
-
-$("delete-object").addEventListener(
-    "click", deleteSelected
-);
-
-$("duplicate").addEventListener(
-    "click", duplicateSelected
-);
-
-$("deselect").addEventListener("click", () => {
-    selectObject(null);
-});
-
-$("freeze").addEventListener("click", () => {
-    if (!selected) return;
-
-    remember();
-
-    Body.setStatic(selected, !selected.isStatic);
-
-    updateInspector();
-});
-
-$("object-mass").addEventListener("change", () => {
-    if (!selected || selected.isStatic) return;
-
-    const value = Number($("object-mass").value);
-
-    if (!Number.isFinite(value) || value <= 0) {
-        updateInspector();
-        return;
-    }
-
-    remember();
-
-    Body.setMass(selected, value);
-
-    updateInspector();
-});
-
-$("object-angle").addEventListener("change", () => {
-    if (!selected) return;
-
-    const value = Number($("object-angle").value);
-
-    if (!Number.isFinite(value)) return;
-
-    remember();
-
-    Body.setAngle(
-        selected,
-        value * Math.PI / 180
-    );
-
-    updateInspector();
-});
-
-render.canvas.addEventListener("pointerdown", event => {
-    const rect = render.canvas.getBoundingClientRect();
-
-    const point = {
-        x: (event.clientX - rect.left)
-            * WIDTH / rect.width,
-        y: (event.clientY - rect.top)
-            * HEIGHT / rect.height
-    };
-
-    const hits = Matter.Query.point(objects, point);
-
-    selectObject(hits[hits.length - 1] || null);
-
-    if (selected && !selected.isStatic && !paused) {
-        remember();
-    }
-});
-
-Events.on(render, "afterRender", () => {
-    if (!selected) return;
-
-    const ctx = render.context;
-    const bounds = selected.bounds;
-
-    Render.startViewTransform(render);
-
-    ctx.save();
-    ctx.strokeStyle = "#00FFFF";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([5, 5]);
-
-    ctx.strokeRect(
-        bounds.min.x - 6,
-        bounds.min.y - 6,
-        bounds.max.x - bounds.min.x + 12,
-        bounds.max.y - bounds.min.y + 12
-    );
-
-    ctx.restore();
-
-    Render.endViewTransform(render);
-});
-
-document.addEventListener("keydown", event => {
-    if (
-        event.target.closest(
-            "input, textarea, select, [contenteditable]"
-        )
-    ) return;
-
-    const key = event.key.toLowerCase();
-    const modifier = event.metaKey || event.ctrlKey;
-
-    if (modifier && key === "z") {
-        event.preventDefault();
-
-        if (event.shiftKey) {
-            redo();
-        } else {
-            undo();
-        }
-    }
-
-    if (modifier && key === "y") {
-        event.preventDefault();
-        redo();
-    }
-
-    if (modifier && key === "d") {
-        event.preventDefault();
-        duplicateSelected();
-    }
-
-    if (key === "delete" || key === "backspace") {
-        event.preventDefault();
-        deleteSelected();
-    }
-
-    if (key === "escape") {
-        selectObject(null);
-    }
-});
-
+    // INITIALIZE PHYSICS SANDBOX
 
     reset();
+    historyButtons();
 
     Render.run(render);
-
     Runner.run(runner, engine);
 
 })();

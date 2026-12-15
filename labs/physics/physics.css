@@ -90,3 +90,32 @@
     opacity: 0.35;
     cursor: not-allowed;
 }
+#connection-controls {
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+#connection-controls input[type="number"] {
+    background: #000000;
+    color: #00FFFF;
+    border: 1px solid #00FFFF;
+    font-family: monospace;
+    padding: 10px;
+    width: 100%;
+    margin-top: 8px;
+}
+
+[data-tool].active {
+    background: #00FFFF;
+    color: #000000;
+}
+
+#tool-status {
+    border: 1px dashed #00FFFF;
+    padding: 12px;
+}
+
+#world.connecting canvas {
+    cursor: crosshair;
+}
