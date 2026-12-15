@@ -1,0 +1,88 @@
+
+.invaders-page {
+    max-width: 750px;
+    text-align: center;
+}
+
+.invaders-stats {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 480px;
+    margin: 25px auto 10px;
+    font-size: 14px;
+}
+
+#game {
+    display: block;
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    margin: 0 auto;
+    background: #000000;
+    border: 1px solid #00FFFF;
+    touch-action: none;
+    image-rendering: pixelated;
+}
+
+.invaders-buttons,
+.touch-controls {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.invaders-page button {
+    background: #000000;
+    color: #00FFFF;
+    border: 1px solid #00FFFF;
+    font-family: monospace;
+    font-size: 16px;
+    padding: 12px 20px;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.invaders-page button:hover,
+.invaders-page button:active {
+    background: #00FFFF;
+    color: #000000;
+}
+
+.invaders-page button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.touch-controls button {
+    min-width: 80px;
+    min-height: 60px;
+    font-size: 20px;
+}
+
+.invaders-instructions {
+    border: 1px solid #00FFFF;
+    padding: 15px;
+    margin: 25px auto;
+    max-width: 480px;
+}
+
+.invaders-instructions p {
+    margin: 6px 0;
+    font-size: 14px;
+}
+
+@media (max-width: 500px) {
+    .invaders-stats {
+        font-size: 12px;
+    }
+
+    .invaders-page button {
+        padding: 10px 14px;
+    }
+}

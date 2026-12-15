@@ -1,0 +1,78 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Space Invaders | RoLiIceCream</title>
+
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="invaders.css">
+</head>
+
+<body>
+
+    <script src="/header.js"></script>
+
+    <main class="invaders-page">
+
+        <a href="/arcade/">← Back to Arcade</a>
+
+        <h1>Space Invaders</h1>
+
+        <p>Defend Earth. Destroy the invaders.</p>
+
+        <div class="invaders-stats">
+            <span>Score: <span id="score">0</span></span>
+            <span>High: <span id="highscore">0</span></span>
+            <span>Lives: <span id="lives">3</span></span>
+            <span>Wave: <span id="wave">1</span></span>
+        </div>
+
+        <canvas id="game"
+            width="480"
+            height="520"
+            aria-label="Space Invaders game">
+        </canvas>
+
+        <div class="invaders-buttons">
+            <button id="start">Start</button>
+            <button id="pause">Pause</button>
+            <button id="restart">Restart</button>
+        </div>
+
+        <div class="touch-controls">
+            <button id="left" aria-label="Move left">◀</button>
+            <button id="fire">FIRE</button>
+            <button id="right" aria-label="Move right">▶</button>
+        </div>
+
+        <div class="invaders-instructions">
+            <h2>Controls</h2>
+
+            <p>Arrow keys or A/D — Move</p>
+            <p>Space — Fire</p>
+            <p>P — Pause / Resume</p>
+            <p>R — Restart</p>
+            <p>Enter — Start</p>
+        </div>
+
+        <div class="invaders-instructions">
+            <h2>Scoring</h2>
+
+            <p>Top row: 30 points</p>
+            <p>Middle rows: 20 points</p>
+            <p>Bottom rows: 10 points</p>
+            <p>Bonus UFO: 100 points</p>
+        </div>
+
+    </main>
+
+    <script src="invaders.js"></script>
+    <script src="/footer.js"></script>
+
+</body>
+</html>
