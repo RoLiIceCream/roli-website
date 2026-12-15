@@ -1,0 +1,71 @@
+
+.physics-page {
+    max-width: 1000px;
+    text-align: center;
+}
+
+#world {
+    width: 100%;
+    border: 1px solid cyan;
+    background: black;
+    overflow: hidden;
+}
+
+#world canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+}
+
+#stats {
+    padding: 12px;
+    border: 1px solid cyan;
+    border-top: none;
+    font-size: 13px;
+}
+
+.physics-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.physics-buttons button {
+    touch-action: manipulation;
+}
+
+.settings {
+    border: 1px solid cyan;
+    padding: 20px;
+    margin-top: 25px;
+    text-align: left;
+}
+
+.settings h2 {
+    border-bottom: 1px solid cyan;
+    padding-bottom: 10px;
+}
+
+.settings label {
+    display: block;
+    margin: 20px 0;
+}
+
+.settings input[type="range"] {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    accent-color: cyan;
+    cursor: pointer;
+}
+
+.settings input[type="checkbox"] {
+    accent-color: cyan;
+}
+
+.settings span {
+    font-weight: bold;
+}

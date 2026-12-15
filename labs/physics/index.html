@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Sandbox | RoLiIceCream</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="physics.css">
+</head>
+
+<body>
+
+    <script src="/header.js"></script>
+
+    <main class="physics-page">
+
+        <a href="/labs/">&lt; Back to Labs</a>
+
+        <h1>Physics Sandbox</h1>
+
+        <p>Create objects and experiment with physics.</p>
+
+        <div id="world"></div>
+
+        <div id="stats">Objects: 0 | FPS: 0</div>
+
+        <div class="physics-buttons">
+            <button id="circle">Circle</button>
+            <button id="square">Square</button>
+            <button id="rectangle">Rectangle</button>
+            <button id="platform">Platform</button>
+        </div>
+
+        <div class="physics-buttons">
+            <button id="pause">Pause</button>
+            <button id="clear">Clear All</button>
+            <button id="reset">Reset</button>
+        </div>
+
+        <div class="settings">
+
+            <h2>Environment</h2>
+
+            <label>
+                Gravity:
+                <span id="gravity-value">9.8</span> m/s²
+                <input id="gravity" type="range"
+                    min="-20" max="30" step="0.1" value="9.8">
+            </label>
+
+            <div class="physics-buttons">
+                <button data-gravity="0">Zero-G</button>
+                <button data-gravity="1.62">Moon</button>
+                <button data-gravity="3.71">Mars</button>
+                <button data-gravity="9.8">Earth</button>
+                <button data-gravity="24.79">Jupiter</button>
+            </div>
+
+            <label>
+                Simulation Speed:
+                <span id="speed-value">1</span>x
+                <input id="speed" type="range"
+                    min="0.1" max="2" step="0.1" value="1">
+            </label>
+
+            <h2>Object Properties</h2>
+
+            <label>
+                Bounciness:
+                <span id="bounce-value">80</span>%
+                <input id="bounce" type="range"
+                    min="0" max="100" value="80">
+            </label>
+
+            <label>
+                Friction:
+                <span id="friction-value">10</span>%
+                <input id="friction" type="range"
+                    min="0" max="100" value="10">
+            </label>
+
+            <label>
+                Mass:
+                <span id="mass-value">1</span> kg
+                <input id="mass" type="range"
+                    min="0.1" max="10" step="0.1" value="1">
+            </label>
+
+            <label>
+                Object Size:
+                <span id="size-value">40</span> px
+                <input id="size" type="range"
+                    min="20" max="100" value="40">
+            </label>
+
+            <label>
+                <input id="vectors" type="checkbox">
+                Show velocity arrows
+            </label>
+
+        </div>
+
+        <h2>Instructions</h2>
+
+        <p>Use the buttons to create objects.</p>
+        <p>Drag objects to move or throw them.</p>
+        <p>Adjust the settings to change the simulation.</p>
+        <p>Press Space to pause or resume.</p>
+
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+    <script src="physics.js"></script>
+    <script src="/footer.js"></script>
+
+</body>
+</html>
