@@ -1,7 +1,7 @@
 
 # RoLiIceCream
 
-![Version](https://img.shields.io/badge/version-1.0.0-00FFFF?labelColor=000000)
+[![Version](https://img.shields.io/github/v/release/RoLiIceCream/roli-website?label=version&color=00FFFF&labelColor=000000)](https://github.com/RoLiIceCream/roli-website/releases/latest)
 ![Status](https://img.shields.io/badge/status-live-00FFFF?labelColor=000000)
 ![Hosting](https://img.shields.io/badge/hosting-GitHub_Pages-00FFFF?labelColor=000000)
 
