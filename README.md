@@ -27,6 +27,35 @@ Designed with a signature cyan-on-black interface.
 | [Arcade](https://roliicecream.com/arcade/) | Browser-based games |
 | [About](https://roliicecream.com/about/) | About the creator and website |
 
+
+## Labs
+
+### Physics Sandbox
+
+[Launch Physics Sandbox](https://roliicecream.com/labs/physics/)
+
+An interactive physics simulation and mechanical engineering sandbox powered by Matter.js.
+
+**Features:**
+
+- Real-time physics simulation
+- Adjustable gravity and physics properties
+- Up to 150 objects
+- Object and connection inspectors
+- Springs, ropes, rods, hinges, and anchors
+- Undo and Redo with 100-action history
+- Save, load, and autosave worlds
+- Construction grid and snapping
+- Adjustable grid spacing
+- PNG screenshot export
+- Fullscreen mode
+- Keyboard and touch controls
+
+More experiments coming soon.
+
+---
+
+
 ## Arcade
 
 Play directly in your browser. No downloads required.
@@ -55,6 +84,8 @@ More games coming soon!
 - HTML Canvas
 - Git
 - GitHub Pages
+- Matter.js
+- JSON
 
 ## Design Specifications
 
@@ -82,7 +113,11 @@ More games coming soon!
     ├── projects/
     │   └── index.html
     ├── labs/
-    │   └── index.html
+    │   ├── index.html
+    │   └── physics/
+    │       ├── index.html
+    │       ├── physics.css
+    │       └── physics.js
     └── arcade/
         ├── index.html
         ├── snake/
@@ -107,6 +142,20 @@ No additional dependencies or build tools are required.
 
 ## Version History
 
+### v1.1.0 — Physics Sandbox
+
+Released December 15, 2026.
+
+- Introduced Physics Sandbox
+- Advanced construction tools
+- Mechanical engineering tools
+- Object and connection inspectors
+- Undo and Redo
+- World management and autosave
+- Construction grid and snapping
+- Screenshot export and fullscreen
+- Passed all 45 development checklist tests
+
 ### v1.0.0 — December 14, 2026
 
 First official release of RoLiIceCream.
@@ -116,10 +165,12 @@ First official release of RoLiIceCream.
 ## Roadmap
 
 - [ ] More arcade games
-- [ ] Interactive laboratory experiments
+- [x] Interactive laboratory experiments
 - [ ] Project showcases
 - [ ] Additional website features
-
+- [x] Physics Sandbox
+- [x] Mechanical engineering tools
+- [x] World management
 ## Copyright
 
 Copyright © 2026 RoLiIceCream.
